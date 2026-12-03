@@ -145,8 +145,13 @@
       transition: background-color 0.15s ease;
     }
 
-    button:hover {
+    button:hover:not(:disabled) {
       background-color: #f1efe9;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: default;
     }
 
     button.primary {
@@ -156,7 +161,7 @@
       font-weight: 600;
     }
 
-    button.primary:hover {
+    button.primary:hover:not(:disabled) {
       background-color: #2f5a73;
     }
 
@@ -212,7 +217,7 @@
     .board-container {
       padding: 16px;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
       gap: 14px;
       align-content: start;
       min-height: calc(100vh - 105px);
@@ -226,7 +231,7 @@
       padding: 10px;
       display: flex;
       flex-direction: column;
-      min-height: 160px;
+      min-height: 165px;
       transition: transform 0.12s ease, box-shadow 0.12s ease;
     }
 
@@ -303,27 +308,28 @@
       display: flex;
       align-items: center;
       gap: 4px;
+      flex-wrap: wrap;
+      width: 100%;
+      margin-top: 4px;
     }
 
-    .mail-btn,
-    .delete-btn {
+    .mini-btn {
       font-size: 11px;
       padding: 2px 7px;
       border-radius: 4px;
-      background-color: rgba(255, 255, 255, 0.7);
-      border: 1px solid rgba(0, 0, 0, 0.14);
+      background-color: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(0, 0, 0, 0.16);
       color: var(--text-main);
     }
 
-    .mail-btn:hover,
-    .delete-btn:hover {
+    .mini-btn:hover:not(:disabled) {
       background-color: rgba(255, 255, 255, 0.98);
     }
 
     .note-textarea {
       flex: 1;
       width: 100%;
-      min-height: 110px;
+      min-height: 105px;
       border: none;
       background: transparent;
       resize: vertical;
@@ -470,6 +476,61 @@
       window.location.href = mailtoUrl;
     }
 
+    async function sendToDashboard(note, targetType, btnEl) {
+      const trimmed = (note.text || '').trim();
+      if (!trimmed) {
+        alert('ふせんの内容が空のため送信できません。');
+        return;
+      }
+      const url = getGasUrl();
+      if (!url) {
+        alert('GAS WebアプリURLが設定されていません。');
+        return;
+      }
+
+      const origText = btnEl.textContent;
+      btnEl.disabled = true;
+      btnEl.textContent = '送信中...';
+      setStatus('Dashboard受信キューへ送信中...');
+
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'send_to_dashboard',
+            item: {
+              id: 'inbox_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+              target: targetType,
+              text: trimmed,
+              color: note.color || 'yellow',
+              createdAt: new Date().toISOString()
+            }
+          })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          btnEl.textContent = '送信済';
+          setStatus(
+            targetType === 'todo'
+              ? 'DashboardのToDo取込キューへ送信しました'
+              : 'Dashboardのふせん取込キューへ送信しました'
+          );
+          setTimeout(() => {
+            btnEl.textContent = origText;
+            btnEl.disabled = false;
+          }, 1500);
+        } else {
+          throw new Error((data && data.error) || '送信に失敗しました');
+        }
+      } catch (err) {
+        alert('Dashboardへの送信に失敗しました: ' + err.message);
+        btnEl.textContent = origText;
+        btnEl.disabled = false;
+        setStatus('送信エラー: ' + err.message);
+      }
+    }
+
     function renderBoard() {
       boardEl.innerHTML = '';
       const visibleNotes =
@@ -570,9 +631,27 @@
         const actions = document.createElement('div');
         actions.className = 'note-actions';
 
+        const toDashNoteBtn = document.createElement('button');
+        toDashNoteBtn.type = 'button';
+        toDashNoteBtn.className = 'mini-btn';
+        toDashNoteBtn.textContent = 'Dashboardへ';
+        toDashNoteBtn.title = 'このふせんだけをDashboardのふせん受信キューへ送ります';
+        toDashNoteBtn.addEventListener('click', () => {
+          sendToDashboard(note, 'note', toDashNoteBtn);
+        });
+
+        const toDashTodoBtn = document.createElement('button');
+        toDashTodoBtn.type = 'button';
+        toDashTodoBtn.className = 'mini-btn';
+        toDashTodoBtn.textContent = 'ToDoへ';
+        toDashTodoBtn.title = 'このふせんだけをDashboardのToDo受信キューへ送ります';
+        toDashTodoBtn.addEventListener('click', () => {
+          sendToDashboard(note, 'todo', toDashTodoBtn);
+        });
+
         const mailBtn = document.createElement('button');
         mailBtn.type = 'button';
-        mailBtn.className = 'mail-btn';
+        mailBtn.className = 'mini-btn';
         mailBtn.textContent = 'メール';
         mailBtn.title = 'この付箋の内容でメールを作成';
         mailBtn.addEventListener('click', () => {
@@ -581,7 +660,7 @@
 
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
-        delBtn.className = 'delete-btn';
+        delBtn.className = 'mini-btn';
         delBtn.textContent = 'はがす';
         delBtn.addEventListener('click', () => {
           notes = notes.filter((n) => n.id !== note.id);
@@ -590,6 +669,8 @@
           scheduleSaveToDrive();
         });
 
+        actions.appendChild(toDashNoteBtn);
+        actions.appendChild(toDashTodoBtn);
         actions.appendChild(mailBtn);
         actions.appendChild(delBtn);
 
