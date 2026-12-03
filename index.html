@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>sticky_board</title>
+  <style>
+    :root {
+      --bg-board: #f7f5ef;
+      --bg-header: #ffffff;
+      --border-soft: #e2ddd2;
+      --text-main: #2c2a29;
+      --text-sub: #6e6a63;
+      --accent: #3b6e8c;
+
+      --note-yellow: #fff6b3;
+      --note-yellow-border: #e6d46c;
+      --note-blue: #dff2fe;
+      --note-blue-border: #9ecbeb;
+      --note-pink: #ffe3ec;
+      --note-pink-border: #ebadc2;
+      --note-green: #e5f6e0;
+      --note-green-border: #a8d59c;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Yu Gothic UI", "Meiryo", sans-serif;
+      background-color: var(--bg-board);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background-color: var(--bg-header);
+      border-bottom: 1px solid var(--border-soft);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-area {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0;
+      color: var(--text-main);
+      letter-spacing: 0.02em;
+    }
+
+    .storage-badge {
+      font-size: 11px;
+      color: var(--text-sub);
+      background-color: #f3f1eb;
+      border: 1px solid var(--border-soft);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    .status-text {
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-bar {
+      background-color: #fcfbf8;
+      border-bottom: 1px solid var(--border-soft);
+      padding: 8px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .filter-label {
+      font-size: 12px;
+      color: var(--text-sub);
+      font-weight: 600;
+      margin-right: 4px;
+    }
+
+    .filter-btn {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-soft);
+      background-color: #ffffff;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .filter-btn.active {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .filter-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 5px;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+      vertical-align: middle;
+    }
+    .filter-dot[data-c="yellow"] { background-color: var(--note-yellow); }
+    .filter-dot[data-c="blue"] { background-color: var(--note-blue); }
+    .filter-dot[data-c="pink"] { background-color: var(--note-pink); }
+    .filter-dot[data-c="green"] { background-color: var(--note-green); }
+
+    button {
+      font-family: inherit;
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-soft);
+      background-color: #ffffff;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+
+    button:hover {
+      background-color: #f1efe9;
+    }
+
+    button.primary {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    button.primary:hover {
+      background-color: #2f5a73;
+    }
+
+    .settings-panel {
+      display: none;
+      background-color: #fcfbf8;
+      border-bottom: 1px solid var(--border-soft);
+      padding: 12px 16px;
+      gap: 10px;
+      flex-direction: column;
+    }
+
+    .settings-panel.open {
+      display: flex;
+    }
+
+    .settings-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .settings-panel label {
+      font-size: 12px;
+      color: var(--text-sub);
+      font-weight: 600;
+      min-width: 155px;
+    }
+
+    .settings-panel input {
+      flex: 1;
+      min-width: 260px;
+      padding: 6px 10px;
+      font-size: 13px;
+      border: 1px solid #cfc9bc;
+      border-radius: 6px;
+      background-color: #ffffff;
+      color: var(--text-main);
+    }
+
+    .settings-note {
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    .settings-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .board-container {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 14px;
+      align-content: start;
+      min-height: calc(100vh - 105px);
+    }
+
+    .sticky-note {
+      border-radius: 8px;
+      border: 1px solid var(--note-yellow-border);
+      background-color: var(--note-yellow);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      min-height: 160px;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .sticky-note[data-color="yellow"] {
+      background-color: var(--note-yellow);
+      border-color: var(--note-yellow-border);
+    }
+    .sticky-note[data-color="blue"] {
+      background-color: var(--note-blue);
+      border-color: var(--note-blue-border);
+    }
+    .sticky-note[data-color="pink"] {
+      background-color: var(--note-pink);
+      border-color: var(--note-pink-border);
+    }
+    .sticky-note[data-color="green"] {
+      background-color: var(--note-green);
+      border-color: var(--note-green-border);
+    }
+
+    .sticky-note.dragging {
+      opacity: 0.45;
+      transform: scale(0.98);
+    }
+
+    .sticky-note.drag-over {
+      outline: 2px dashed var(--accent);
+      outline-offset: 2px;
+    }
+
+    .note-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+
+    .drag-handle {
+      font-size: 12px;
+      color: var(--text-sub);
+      cursor: grab;
+      padding: 2px 6px;
+      border-radius: 4px;
+      user-select: none;
+    }
+
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+
+    .color-dots {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .color-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.2);
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .color-dot[data-c="yellow"] { background-color: var(--note-yellow); }
+    .color-dot[data-c="blue"] { background-color: var(--note-blue); }
+    .color-dot[data-c="pink"] { background-color: var(--note-pink); }
+    .color-dot[data-c="green"] { background-color: var(--note-green); }
+
+    .note-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mail-btn,
+    .delete-btn {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background-color: rgba(255, 255, 255, 0.7);
+      border: 1px solid rgba(0, 0, 0, 0.14);
+      color: var(--text-main);
+    }
+
+    .mail-btn:hover,
+    .delete-btn:hover {
+      background-color: rgba(255, 255, 255, 0.98);
+    }
+
+    .note-textarea {
+      flex: 1;
+      width: 100%;
+      min-height: 110px;
+      border: none;
+      background: transparent;
+      resize: vertical;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .note-footer {
+      font-size: 11px;
+      color: var(--text-sub);
+      text-align: right;
+      margin-top: 4px;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 48px 16px;
+      color: var(--text-sub);
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand-area">
+      <h1 class="brand-title">sticky_board</h1>
+      <span class="storage-badge">Drive: /sticky_board/sticky_board.json</span>
+      <span id="statusText" class="status-text">初期化中...</span>
+    </div>
+    <div class="controls">
+      <button id="addNoteBtn" class="primary">＋ ふせんを貼る</button>
+      <button id="reloadBtn">再読み込み</button>
+      <button id="saveNowBtn">今すぐ保存</button>
+      <button id="toggleSettingsBtn">GAS・メール設定</button>
+    </div>
+  </header>
+
+  <div class="filter-bar">
+    <span class="filter-label">色で絞り込み:</span>
+    <button type="button" class="filter-btn active" data-filter="all">すべて</button>
+    <button type="button" class="filter-btn" data-filter="yellow"><span class="filter-dot" data-c="yellow"></span>黄色</button>
+    <button type="button" class="filter-btn" data-filter="blue"><span class="filter-dot" data-c="blue"></span>水色</button>
+    <button type="button" class="filter-btn" data-filter="pink"><span class="filter-dot" data-c="pink"></span>桃色</button>
+    <button type="button" class="filter-btn" data-filter="green"><span class="filter-dot" data-c="green"></span>若草色</button>
+  </div>
+
+  <div id="settingsPanel" class="settings-panel">
+    <div class="settings-row">
+      <label for="gasUrlInput">GAS WebアプリURL:</label>
+      <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/xxxxx/exec" />
+    </div>
+    <div class="settings-row">
+      <label for="mailToInput">デフォルト宛先（To）:</label>
+      <input id="mailToInput" type="text" placeholder="example@example.com（複数の場合はカンマ区切り）" />
+    </div>
+    <div class="settings-row">
+      <span class="settings-note">※ データはGoogleマイドライブ上の「sticky_board」フォルダ内「sticky_board.json」に自動保存されます。</span>
+    </div>
+    <div class="settings-actions">
+      <button id="closeSettingsBtn" type="button">閉じる</button>
+      <button id="saveSettingsBtn" type="button" class="primary">設定を保存して読込</button>
+    </div>
+  </div>
+
+  <main id="board" class="board-container"></main>
+
+  <script>
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyiZcrjF5CxaPHFujc_SQeqONOKEr48VobQXdD7azzgyJ22520m77r3w1pTVoanU_kB/exec';
+    const STORAGE_URL_KEY = 'sticky_board_gas_url_v1';
+    const STORAGE_MAIL_TO_KEY = 'sticky_board_mail_to_v1';
+    const STORAGE_CACHE_KEY = 'sticky_board_cache_v1';
+
+    let notes = [];
+    let currentFilter = 'all';
+    let draggedId = null;
+    let saveTimer = null;
+
+    const boardEl = document.getElementById('board');
+    const statusTextEl = document.getElementById('statusText');
+    const settingsPanelEl = document.getElementById('settingsPanel');
+    const gasUrlInputEl = document.getElementById('gasUrlInput');
+    const mailToInputEl = document.getElementById('mailToInput');
+
+    function getGasUrl() {
+      const saved = localStorage.getItem(STORAGE_URL_KEY);
+      return (saved !== null && saved.trim() !== '') ? saved.trim() : DEFAULT_GAS_URL;
+    }
+
+    function getDefaultMailTo() {
+      return localStorage.getItem(STORAGE_MAIL_TO_KEY) || '';
+    }
+
+    function setStatus(msg) {
+      statusTextEl.textContent = msg;
+    }
+
+    function formatTime(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleString('ja-JP', {
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function saveLocalCache() {
+      try {
+        localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(notes));
+      } catch (_) {}
+    }
+
+    function loadLocalCache() {
+      try {
+        const raw = localStorage.getItem(STORAGE_CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function sendNoteByMail(note) {
+      const text = (note.text || '').trim();
+      const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
+      const firstLine = lines.length > 0 ? lines[0].trim() : 'sticky_board メモ';
+      const subject = '【sticky_board】' + firstLine.slice(0, 40);
+      const body = text || '（本文なし）';
+      const toAddress = encodeURIComponent(getDefaultMailTo().trim());
+      const mailtoUrl =
+        'mailto:' +
+        toAddress +
+        '?subject=' +
+        encodeURIComponent(subject) +
+        '&body=' +
+        encodeURIComponent(body);
+      window.location.href = mailtoUrl;
+    }
+
+    function renderBoard() {
+      boardEl.innerHTML = '';
+      const visibleNotes =
+        currentFilter === 'all'
+          ? notes
+          : notes.filter((n) => (n.color || 'yellow') === currentFilter);
+
+      if (!visibleNotes.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.textContent =
+          currentFilter === 'all'
+            ? 'ふせんはありません。「＋ ふせんを貼る」から追加してください。'
+            : 'この色のふせんはありません。';
+        boardEl.appendChild(empty);
+        return;
+      }
+
+      visibleNotes.forEach((note) => {
+        const card = document.createElement('div');
+        card.className = 'sticky-note';
+        card.dataset.id = note.id;
+        card.dataset.color = note.color || 'yellow';
+        card.draggable = true;
+
+        card.addEventListener('dragstart', (e) => {
+          draggedId = note.id;
+          card.classList.add('dragging');
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', note.id);
+          }
+        });
+
+        card.addEventListener('dragend', () => {
+          draggedId = null;
+          card.classList.remove('dragging');
+          document.querySelectorAll('.sticky-note.drag-over').forEach((el) => {
+            el.classList.remove('drag-over');
+          });
+        });
+
+        card.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          if (!draggedId || draggedId === note.id) return;
+          card.classList.add('drag-over');
+        });
+
+        card.addEventListener('dragleave', () => {
+          card.classList.remove('drag-over');
+        });
+
+        card.addEventListener('drop', (e) => {
+          e.preventDefault();
+          card.classList.remove('drag-over');
+          const sourceId = draggedId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
+          if (!sourceId || sourceId === note.id) return;
+
+          const fromIdx = notes.findIndex((n) => n.id === sourceId);
+          const toIdx = notes.findIndex((n) => n.id === note.id);
+          if (fromIdx === -1 || toIdx === -1) return;
+
+          const [moved] = notes.splice(fromIdx, 1);
+          notes.splice(toIdx, 0, moved);
+          moved.updatedAt = new Date().toISOString();
+
+          saveLocalCache();
+          renderBoard();
+          scheduleSaveToDrive();
+        });
+
+        const topBar = document.createElement('div');
+        topBar.className = 'note-top';
+
+        const handle = document.createElement('span');
+        handle.className = 'drag-handle';
+        handle.title = 'ドラッグして移動';
+        handle.textContent = '⋮⋮ 移動';
+
+        const dots = document.createElement('div');
+        dots.className = 'color-dots';
+        ['yellow', 'blue', 'pink', 'green'].forEach((c) => {
+          const dot = document.createElement('button');
+          dot.type = 'button';
+          dot.className = 'color-dot';
+          dot.dataset.c = c;
+          dot.title = '色を変更';
+          dot.addEventListener('click', () => {
+            note.color = c;
+            note.updatedAt = new Date().toISOString();
+            saveLocalCache();
+            renderBoard();
+            scheduleSaveToDrive();
+          });
+          dots.appendChild(dot);
+        });
+
+        const actions = document.createElement('div');
+        actions.className = 'note-actions';
+
+        const mailBtn = document.createElement('button');
+        mailBtn.type = 'button';
+        mailBtn.className = 'mail-btn';
+        mailBtn.textContent = 'メール';
+        mailBtn.title = 'この付箋の内容でメールを作成';
+        mailBtn.addEventListener('click', () => {
+          sendNoteByMail(note);
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'delete-btn';
+        delBtn.textContent = 'はがす';
+        delBtn.addEventListener('click', () => {
+          notes = notes.filter((n) => n.id !== note.id);
+          saveLocalCache();
+          renderBoard();
+          scheduleSaveToDrive();
+        });
+
+        actions.appendChild(mailBtn);
+        actions.appendChild(delBtn);
+
+        topBar.appendChild(handle);
+        topBar.appendChild(dots);
+        topBar.appendChild(actions);
+
+        const textarea = document.createElement('textarea');
+        textarea.className = 'note-textarea';
+        textarea.placeholder = 'メモを入力...';
+        textarea.value = note.text || '';
+        textarea.addEventListener('input', () => {
+          note.text = textarea.value;
+          note.updatedAt = new Date().toISOString();
+          saveLocalCache();
+          setStatus('編集中（自動保存待ち）...');
+          scheduleSaveToDrive();
+        });
+
+        const footer = document.createElement('div');
+        footer.className = 'note-footer';
+        footer.textContent = formatTime(note.updatedAt);
+
+        card.appendChild(topBar);
+        card.appendChild(textarea);
+        card.appendChild(footer);
+        boardEl.appendChild(card);
+      });
+    }
+
+    function scheduleSaveToDrive() {
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        saveToDrive();
+      }, 800);
+    }
+
+    async function loadFromDrive() {
+      const url = getGasUrl();
+      if (!url) {
+        const cached = loadLocalCache();
+        if (cached) notes = cached;
+        renderBoard();
+        setStatus('未設定：右上の「GAS・メール設定」からURLを入力してください');
+        return;
+      }
+
+      setStatus('Googleドライブから読み込み中...');
+      try {
+        const res = await fetch(url, { method: 'GET' });
+        const data = await res.json();
+        if (data && Array.isArray(data.notes)) {
+          notes = data.notes;
+          saveLocalCache();
+          renderBoard();
+          setStatus('同期済み（最終更新: ' + formatTime(data.updatedAt) + '）');
+        } else {
+          throw new Error(data && data.error ? data.error : 'データ形式が不正です');
+        }
+      } catch (err) {
+        const cached = loadLocalCache();
+        if (cached) {
+          notes = cached;
+          renderBoard();
+        }
+        setStatus('読込エラー（ローカル表示中）: ' + err.message);
+      }
+    }
+
+    async function saveToDrive() {
+      const url = getGasUrl();
+      saveLocalCache();
+      if (!url) {
+        setStatus('ローカル保存のみ（GAS URL未設定）');
+        return;
+      }
+
+      setStatus('Googleドライブへ保存中...');
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ notes })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          setStatus('保存完了（最終更新: ' + formatTime(data.updatedAt) + '）');
+        } else {
+          throw new Error(data && data.error ? data.error : '保存に失敗しました');
+        }
+      } catch (err) {
+        setStatus('保存エラー（ローカルには保存済み）: ' + err.message);
+      }
+    }
+
+    document.querySelectorAll('.filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentFilter = btn.dataset.filter || 'all';
+        document.querySelectorAll('.filter-btn').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+        renderBoard();
+      });
+    });
+
+    document.getElementById('addNoteBtn').addEventListener('click', () => {
+      const defaultColor = currentFilter !== 'all' ? currentFilter : 'yellow';
+      const newNote = {
+        id: 'note_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        text: '',
+        color: defaultColor,
+        updatedAt: new Date().toISOString()
+      };
+      notes.unshift(newNote);
+      saveLocalCache();
+      renderBoard();
+      scheduleSaveToDrive();
+      const firstTextarea = boardEl.querySelector('.note-textarea');
+      if (firstTextarea) firstTextarea.focus();
+    });
+
+    document.getElementById('reloadBtn').addEventListener('click', () => {
+      loadFromDrive();
+    });
+
+    document.getElementById('saveNowBtn').addEventListener('click', () => {
+      if (saveTimer) clearTimeout(saveTimer);
+      saveToDrive();
+    });
+
+    document.getElementById('toggleSettingsBtn').addEventListener('click', () => {
+      gasUrlInputEl.value = getGasUrl();
+      mailToInputEl.value = getDefaultMailTo();
+      settingsPanelEl.classList.toggle('open');
+    });
+
+    document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+      settingsPanelEl.classList.remove('open');
+    });
+
+    document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+      const urlVal = gasUrlInputEl.value.trim();
+      const mailToVal = mailToInputEl.value.trim();
+      localStorage.setItem(STORAGE_URL_KEY, urlVal);
+      localStorage.setItem(STORAGE_MAIL_TO_KEY, mailToVal);
+      settingsPanelEl.classList.remove('open');
+      loadFromDrive();
+    });
+
+    const initialCached = loadLocalCache();
+    if (initialCached) {
+      notes = initialCached;
+      renderBoard();
+    }
+    loadFromDrive();
+  </script>
+</body>
+</html>
